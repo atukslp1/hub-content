@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HUB · Sistema Unificado de Contenido</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#0f1115;--surface:#171a21;--surface-2:#1e222b;--line:#2a2f3a;
+    --text:#e8eaed;--text-dim:#9aa0ab;--text-faint:#646b78;
+    --urano:#3a6bc4;--prometeo:#ff3b3b;--neo:#c9a24b;--wende:#ff741f;--ok:#3fb47f;
+    --r:14px;--r-sm:9px;
+    --font:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);
+    min-height:100vh;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  header{padding:20px 24px 0;position:sticky;top:0;z-index:30;
+    background:linear-gradient(180deg,var(--bg) 75%,transparent)}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+  .brand h1{font-size:19px;font-weight:700;letter-spacing:-.02em}
+  .brand .dot{width:9px;height:9px;border-radius:50%;
+    background:conic-gradient(var(--urano),var(--prometeo),var(--neo),var(--wende),var(--urano))}
+  .sub{color:var(--text-faint);font-size:12.5px}
+  .topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .filtros{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:var(--surface);color:var(--text-dim);
+    padding:7px 14px;border-radius:99px;font-size:12.5px;font-weight:500;cursor:pointer;
+    transition:.15s;display:flex;align-items:center;gap:7px}
+  .chip:hover{border-color:var(--text-faint);color:var(--text)}
+  .chip .c{width:8px;height:8px;border-radius:50%}
+  .chip.on{background:var(--surface-2);color:var(--text);border-color:var(--text-faint)}
+  .chip[data-m="URANO"] .c{background:var(--urano)}
+  .chip[data-m="PROMETEO"] .c{background:var(--prometeo)}
+  .chip[data-m="NEO"] .c{background:var(--neo)}
+  .chip[data-m="WENDE"] .c{background:var(--wende)}
+  .chip[data-m="TODAS"] .c{background:linear-gradient(135deg,var(--urano),var(--wende))}
+  .bar-actions{display:flex;gap:10px;margin-left:auto}
+  .btn{border:none;border-radius:var(--r-sm);padding:8px 16px;font-size:12.5px;
+    font-weight:600;cursor:pointer;font-family:var(--font);transition:.15s}
+  .btn-primary{background:var(--text);color:var(--bg)}
+  .btn-primary:hover{opacity:.85}
+  .btn-ghost{background:var(--surface);color:var(--text-dim);border:1px solid var(--line)}
+  .btn-ghost:hover{color:var(--text)}
+  .btn-danger{background:rgba(255,59,59,.12);color:#ff7a7a;border:1px solid rgba(255,59,59,.3)}
+  .btn-danger:hover{background:rgba(255,59,59,.2)}
+  .board{display:grid;grid-auto-flow:column;grid-auto-columns:288px;gap:14px;
+    padding:20px 24px 40px;overflow-x:auto;align-items:start;min-height:60vh}
+  .col{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:6px}
+  .col-head{display:flex;align-items:center;justify-content:space-between;
+    padding:11px 12px 9px;font-size:12px;font-weight:600;text-transform:uppercase;
+    letter-spacing:.05em;color:var(--text-dim)}
+  .col-head .count{background:var(--surface-2);color:var(--text-faint);
+    padding:1px 8px;border-radius:99px;font-size:11px}
+  .col-body{display:flex;flex-direction:column;gap:7px;padding:4px;min-height:40px}
+  .col.drop{background:var(--surface-2)}
+  .card{background:var(--surface-2);border:1px solid var(--line);
+    border-left:3px solid var(--text-faint);border-radius:var(--r-sm);
+    padding:11px 12px;cursor:pointer;transition:.12s;position:relative}
+  .card:hover{border-color:var(--text-faint);transform:translateY(-1px)}
+  .card:hover .del{opacity:1}
+  .card.urano{border-left-color:var(--urano)}
+  .card.prometeo{border-left-color:var(--prometeo)}
+  .card.neo{border-left-color:var(--neo)}
+  .card.wende{border-left-color:var(--wende)}
+  .card-top{display:flex;align-items:center;gap:7px;margin-bottom:7px}
+  .tag{font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 7px;
+    border-radius:5px;text-transform:uppercase}
+  .tag.urano{background:rgba(58,107,196,.16);color:#7fa8e6}
+  .tag.prometeo{background:rgba(255,59,59,.15);color:#ff7a7a}
+  .tag.neo{background:rgba(201,162,75,.16);color:#d9bd7e}
+  .tag.wende{background:rgba(255,116,31,.15);color:#ff9c5c}
+  .card-id{font-size:10.5px;color:var(--text-faint);margin-left:auto;font-variant-numeric:tabular-nums}
+  .del{position:absolute;top:8px;right:8px;opacity:0;transition:.15s;background:none;
+    border:none;color:var(--text-faint);cursor:pointer;font-size:15px;line-height:1;padding:2px}
+  .del:hover{color:var(--prometeo)}
+  .card-title{font-size:13px;font-weight:500;line-height:1.4;margin-bottom:8px;padding-right:16px}
+  .card-meta{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--text-faint)}
+  .status{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+    background:var(--surface-2);border:1px solid var(--line);padding:9px 18px;
+    border-radius:99px;font-size:12.5px;color:var(--text-dim);opacity:0;
+    transition:.25s;pointer-events:none;z-index:80}
+  .status.show{opacity:1}
+  .status.ok{color:var(--ok);border-color:rgba(63,180,127,.4)}
+  .status.err{color:var(--prometeo);border-color:rgba(255,59,59,.4)}
+  .empty{color:var(--text-faint);font-size:12px;text-align:center;padding:14px 8px;font-style:italic}
+  .loader{padding:60px 24px;text-align:center;color:var(--text-faint)}
+  .spin{width:26px;height:26px;border:2.5px solid var(--line);border-top-color:var(--text);
+    border-radius:50%;animation:s .7s linear infinite;margin:0 auto 14px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  /* Modal crear */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;
+    align-items:center;justify-content:center;z-index:60;padding:20px}
+  .modal-bg.show{display:flex}
+  .modal{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+    padding:24px;width:100%;max-width:440px}
+  .modal h2{font-size:16px;margin-bottom:18px}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:11.5px;color:var(--text-dim);margin-bottom:5px;font-weight:500}
+  .field input,.field select,.field textarea{width:100%;background:var(--surface-2);
+    border:1px solid var(--line);color:var(--text);padding:9px 11px;border-radius:var(--r-sm);
+    font-size:13px;font-family:var(--font);resize:vertical}
+  .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--text-faint)}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+  /* Panel lateral edición */
+  .panel-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);opacity:0;
+    pointer-events:none;transition:.25s;z-index:70}
+  .panel-bg.show{opacity:1;pointer-events:auto}
+  .panel{position:fixed;top:0;right:0;height:100%;width:420px;max-width:92vw;
+    background:var(--surface);border-left:1px solid var(--line);
+    transform:translateX(100%);transition:transform .28s cubic-bezier(.4,0,.2,1);
+    z-index:75;display:flex;flex-direction:column}
+  .panel.show{transform:translateX(0)}
+  .panel-head{padding:20px 22px 16px;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:10px}
+  .panel-head .tag{flex-shrink:0}
+  .panel-head h2{font-size:14px;font-weight:600;flex:1}
+  .panel-close{background:none;border:none;color:var(--text-faint);cursor:pointer;
+    font-size:20px;line-height:1;padding:2px}
+  .panel-close:hover{color:var(--text)}
+  .panel-body{padding:20px 22px;overflow-y:auto;flex:1}
+  .panel-foot{padding:16px 22px;border-top:1px solid var(--line);
+    display:flex;gap:10px;justify-content:space-between}
+  .sec-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--text-faint);margin:18px 0 10px;font-weight:600}
+  .sec-label:first-child{margin-top:0}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot"></span><h1>HUB</h1>
+    <span class="sub">Sistema Unificado de Contenido</span></div>
+  <div class="topbar">
+    <div class="filtros" id="filtros">
+      <button class="chip on" data-m="TODAS"><span class="c"></span>Todas</button>
+      <button class="chip" data-m="URANO"><span class="c"></span>URANO</button>
+      <button class="chip" data-m="PROMETEO"><span class="c"></span>Prometeo</button>
+      <button class="chip" data-m="NEO"><span class="c"></span>NEO</button>
+      <button class="chip" data-m="WENDE"><span class="c"></span>Wende</button>
+    </div>
+    <div class="bar-actions">
+      <button class="btn btn-ghost" onclick="cargar()">↻ Actualizar</button>
+      <button class="btn btn-primary" onclick="abrirModal()">+ Nueva pieza</button>
+    </div>
+  </div>
+</header>
+<div id="board" class="board">
+  <div class="loader"><div class="spin"></div>Conectando con Supabase…</div>
+</div>
+<div class="status" id="status"></div>
+
+<!-- Modal crear -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2>Nueva pieza de contenido</h2>
+    <div class="field"><label>Marca</label>
+      <select id="f-marca">
+        <option value="URANO">URANO</option><option value="PROMETEO">Prometeo</option>
+        <option value="NEO">NEO</option><option value="WENDE">Wende</option>
+      </select></div>
+    <div class="field"><label>Título / pieza</label><input id="f-titulo" placeholder="Ej. Teaser ETER — cuenta regresiva"></div>
+    <div class="field"><label>Formato</label>
+      <select id="f-formato">
+        <option>Video corto</option><option>Carrusel</option>
+        <option>Imagen fija</option><option>Historia</option>
+      </select></div>
+    <div class="field"><label>Fecha (opcional)</label><input id="f-fecha" type="date"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="cerrarModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="crear()">Crear pieza</button>
+    </div>
+  </div>
+</div>
+
+<!-- Panel lateral edición -->
+<div class="panel-bg" id="panelBg" onclick="cerrarPanel()"></div>
+<div class="panel" id="panel">
+  <div class="panel-head">
+    <span class="tag" id="p-tag"></span>
+    <h2 id="p-titulo-head">Editar pieza</h2>
+    <button class="panel-close" onclick="cerrarPanel()">✕</button>
+  </div>
+  <div class="panel-body" id="panelBody"></div>
+  <div class="panel-foot">
+    <button class="btn btn-danger" onclick="borrarDesdePanel()">Borrar</button>
+    <button class="btn btn-primary" onclick="guardarPanel()">Guardar cambios</button>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL='https://uladwkpjmktelmqshykr.supabase.co';
+const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVsYWR3a3BqbWt0ZWxtcXNoeWtyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI5NTIwMDgsImV4cCI6MjA5ODUyODAwOH0.0v_87XHErRLMTDVQFatj_OZ7NEP_EFp7ODZ3cEW1QDE';
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const COLUMNAS=[
+  {id:'idea',titulo:'Idea / Banco'},{id:'guion',titulo:'Guion listo'},
+  {id:'grabado',titulo:'Grabado'},{id:'editado',titulo:'Editado'},
+  {id:'listo',titulo:'Listo / Aprobado'},{id:'publicado',titulo:'Publicado'}
+];
+// Campos comunes + específicos por marca
+const CAMPOS_COMUNES=[
+  {k:'titulo',l:'Título',t:'text'},
+  {k:'formato',l:'Formato',t:'select',opts:['Video corto','Carrusel','Imagen fija','Historia']},
+  {k:'estado',l:'Estado',t:'select',opts:['idea','guion','grabado','editado','listo','publicado']},
+  {k:'fecha',l:'Fecha',t:'date'},
+  {k:'link',l:'Link',t:'text'},
+  {k:'vistas',l:'Vistas',t:'number'},
+  {k:'notas',l:'Notas',t:'textarea'}
+];
+const CAMPOS_MARCA={
+  PROMETEO:[{k:'pilar',l:'Pilar',t:'text'},{k:'servicio',l:'Servicio',t:'text'},
+    {k:'angulo_ia',l:'Ángulo IA',t:'text'},{k:'tipo_cierre',l:'Tipo de cierre',t:'text'},
+    {k:'hook',l:'Hook',t:'textarea'}],
+  NEO:[{k:'categoria',l:'Tema central',t:'text'},{k:'concepto',l:'Concepto / dato curioso',t:'textarea'},
+    {k:'elemento_neo',l:'Elemento Neo',t:'text'},{k:'conexion',l:'Conexión (red de ideas)',t:'textarea'}],
+  URANO:[{k:'tipo_cierre',l:'Tipo de cierre',t:'text'},{k:'evento_urano',l:'Evento relacionado',t:'text'}],
+  WENDE:[{k:'franquicia',l:'Franquicia',t:'text'},{k:'aprobador',l:'Aprobador cliente',t:'text'},
+    {k:'tipo_cierre',l:'Tipo de cierre',t:'text'}]
+};
+
+let PIEZAS=[],FILTRO='TODAS',EDIT_ID=null;
+
+function st(m,t){const e=document.getElementById('status');
+  e.textContent=m;e.className='status show '+(t||'');
+  if(t!=='load')setTimeout(()=>e.className='status',2200);}
+
+async function cargar(){
+  st('Cargando…','load');
+  try{
+    const {data,error}=await db.from('contenido').select('*').order('id');
+    if(error)throw error;
+    PIEZAS=data;render();st('✓ '+PIEZAS.length+' piezas cargadas','ok');
+  }catch(e){st('Error: '+e.message,'err');
+    document.getElementById('board').innerHTML=
+      '<div class="loader" style="color:var(--prometeo)">No se pudo conectar.<br><br><span style="font-size:12px">'+e.message+'</span></div>';}
+}
+
+function render(){
+  const board=document.getElementById('board');
+  const vis=PIEZAS.filter(p=>FILTRO==='TODAS'||p.marca_id===FILTRO);
+  board.innerHTML='';
+  COLUMNAS.forEach(col=>{
+    const items=vis.filter(p=>(p.estado||'idea')===col.id);
+    const c=document.createElement('div');c.className='col';c.dataset.col=col.id;
+    c.innerHTML='<div class="col-head">'+col.titulo+'<span class="count">'+items.length+'</span></div>';
+    const body=document.createElement('div');body.className='col-body';
+    if(!items.length)body.innerHTML='<div class="empty">vacío</div>';
+    items.forEach(p=>body.appendChild(tarjeta(p)));
+    c.appendChild(body);
+    c.addEventListener('dragover',e=>{e.preventDefault();c.classList.add('drop')});
+    c.addEventListener('dragleave',()=>c.classList.remove('drop'));
+    c.addEventListener('drop',e=>{e.preventDefault();c.classList.remove('drop');
+      mover(+e.dataTransfer.getData('id'),col.id)});
+    board.appendChild(c);
+  });
+}
+
+function tarjeta(p){
+  const el=document.createElement('div');
+  const mc=(p.marca_id||'').toLowerCase();
+  el.className='card '+mc;el.draggable=true;
+  el.innerHTML='<button class="del" onclick="borrar(event,'+p.id+')">✕</button>'+
+    '<div class="card-top"><span class="tag '+mc+'">'+p.marca_id+'</span>'+
+    '<span class="card-id">#'+p.id+'</span></div>'+
+    '<div class="card-title">'+(p.titulo||'(sin título)')+'</div>'+
+    '<div class="card-meta">'+
+    (p.formato?'<span>▸ '+p.formato+'</span>':'')+
+    (p.fecha?'<span>◷ '+fmtF(p.fecha)+'</span>':'')+
+    (p.vistas?'<span>◉ '+p.vistas+'</span>':'')+'</div>';
+  el.addEventListener('dragstart',e=>e.dataTransfer.setData('id',p.id));
+  el.addEventListener('click',e=>{if(!e.target.closest('.del'))abrirPanel(p.id)});
+  return el;
+}
+function fmtF(f){try{const d=new Date(f);if(isNaN(d))return f;
+  return d.toLocaleDateString('es',{day:'2-digit',month:'short'})}catch(e){return f}}
+
+async function mover(id,estado){
+  const p=PIEZAS.find(x=>x.id===id);if(!p)return;
+  const prev=p.estado;p.estado=estado;render();
+  const {error}=await db.from('contenido').update({estado}).eq('id',id);
+  if(error){p.estado=prev;render();st('No se pudo guardar: '+error.message,'err');}
+  else st('✓ #'+id+' → '+estado,'ok');
+}
+
+async function borrar(ev,id){
+  ev.stopPropagation();
+  if(!confirm('¿Borrar esta pieza? No se puede deshacer.'))return;
+  const {error}=await db.from('contenido').delete().eq('id',id);
+  if(error)st('Error al borrar: '+error.message,'err');
+  else{PIEZAS=PIEZAS.filter(p=>p.id!==id);render();st('✓ Pieza borrada','ok');}
+}
+
+/* ===== Panel lateral de edición ===== */
+function abrirPanel(id){
+  const p=PIEZAS.find(x=>x.id===id);if(!p)return;
+  EDIT_ID=id;
+  const mc=(p.marca_id||'').toLowerCase();
+  document.getElementById('p-tag').className='tag '+mc;
+  document.getElementById('p-tag').textContent=p.marca_id;
+  document.getElementById('p-titulo-head').textContent='#'+p.id+' · Editar';
+  const campos=CAMPOS_COMUNES.concat(CAMPOS_MARCA[p.marca_id]||[]);
+  let html='<div class="sec-label">Datos generales</div>';
+  let enEspecificos=false;
+  campos.forEach((c,i)=>{
+    // separador visual antes de los campos específicos
+    if(!enEspecificos && CAMPOS_MARCA[p.marca_id] && i===CAMPOS_COMUNES.length){
+      html+='<div class="sec-label">Campos de '+p.marca_id+'</div>';enEspecificos=true;
+    }
+    const val=(p[c.k]!==null&&p[c.k]!==undefined)?String(p[c.k]).replace(/"/g,'&quot;'):'';
+    html+='<div class="field"><label>'+c.l+'</label>';
+    if(c.t==='select'){
+      html+='<select data-k="'+c.k+'">';
+      c.opts.forEach(o=>html+='<option '+(String(p[c.k])===o?'selected':'')+'>'+o+'</option>');
+      html+='</select>';
+    }else if(c.t==='textarea'){
+      html+='<textarea data-k="'+c.k+'" rows="2">'+val+'</textarea>';
+    }else{
+      html+='<input type="'+c.t+'" data-k="'+c.k+'" value="'+val+'">';
+    }
+    html+='</div>';
+  });
+  document.getElementById('panelBody').innerHTML=html;
+  document.getElementById('panel').classList.add('show');
+  document.getElementById('panelBg').classList.add('show');
+}
+function cerrarPanel(){
+  document.getElementById('panel').classList.remove('show');
+  document.getElementById('panelBg').classList.remove('show');
+  EDIT_ID=null;
+}
+async function guardarPanel(){
+  if(EDIT_ID===null)return;
+  const campos={};
+  document.querySelectorAll('#panelBody [data-k]').forEach(el=>{
+    let v=el.value;
+    if(el.type==='number')v=v===''?0:Number(v);
+    if(v==='')v=null;
+    campos[el.dataset.k]=v;
+  });
+  st('Guardando…','load');
+  const {error}=await db.from('contenido').update(campos).eq('id',EDIT_ID);
+  if(error){st('Error al guardar: '+error.message,'err');return;}
+  const p=PIEZAS.find(x=>x.id===EDIT_ID);Object.assign(p,campos);
+  render();cerrarPanel();st('✓ Cambios guardados','ok');
+}
+async function borrarDesdePanel(){
+  if(EDIT_ID===null)return;
+  if(!confirm('¿Borrar esta pieza? No se puede deshacer.'))return;
+  const id=EDIT_ID;
+  const {error}=await db.from('contenido').delete().eq('id',id);
+  if(error){st('Error al borrar: '+error.message,'err');return;}
+  PIEZAS=PIEZAS.filter(p=>p.id!==id);render();cerrarPanel();st('✓ Pieza borrada','ok');
+}
+
+/* ===== Modal crear ===== */
+function abrirModal(){document.getElementById('modalBg').classList.add('show')}
+function cerrarModal(){document.getElementById('modalBg').classList.remove('show')}
+async function crear(){
+  const pieza={
+    marca_id:document.getElementById('f-marca').value,
+    titulo:document.getElementById('f-titulo').value.trim(),
+    formato:document.getElementById('f-formato').value,
+    fecha:document.getElementById('f-fecha').value||null,estado:'idea'
+  };
+  if(!pieza.titulo){st('Ponle un título','err');return}
+  cerrarModal();st('Creando…','load');
+  const {error}=await db.from('contenido').insert(pieza);
+  if(error)st('Error al crear: '+error.message,'err');
+  else{document.getElementById('f-titulo').value='';await cargar();st('✓ Pieza creada','ok');}
+}
+
+document.getElementById('filtros').addEventListener('click',e=>{
+  const chip=e.target.closest('.chip');if(!chip)return;
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+  chip.classList.add('on');FILTRO=chip.dataset.m;render();
+});
+cargar();
+</script>
+</body>
+</html>
